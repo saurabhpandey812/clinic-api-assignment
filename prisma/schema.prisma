@@ -1,0 +1,80 @@
+// ============================================================
+// PRISMA SCHEMA — Clinic Appointment System
+// ============================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum AppointmentStatus {
+  BOOKED
+  COMPLETED
+  CANCELLED
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+model Doctor {
+  id              Int              @id @default(autoincrement())
+  name            String           @db.VarChar(120)
+  specialization  String           @db.VarChar(120)
+  phone           String           @unique @db.VarChar(20)
+  consultationFee Decimal          @db.Decimal(10, 2)
+  createdAt       DateTime         @default(now())
+  schedules       DoctorSchedule[]
+  appointments    Appointment[]
+
+  @@index([specialization])
+}
+
+model DoctorSchedule {
+  id           Int    @id @default(autoincrement())
+  doctorId     Int
+  dayOfWeek    Int // 0=Sunday, 6=Saturday
+  startTime    String @db.VarChar(5) // "09:00"
+  endTime      String @db.VarChar(5) // "17:00"
+  slotDuration Int // in minutes (e.g. 15)
+  doctor       Doctor @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+
+  @@unique([doctorId, dayOfWeek, startTime, endTime])
+  @@index([doctorId, dayOfWeek])
+}
+
+model Patient {
+  id           Int           @id @default(autoincrement())
+  name         String        @db.VarChar(120)
+  phone        String        @unique @db.VarChar(20)
+  dateOfBirth  DateTime?     @db.Date
+  gender       Gender?
+  createdAt    DateTime      @default(now())
+  appointments Appointment[]
+
+  @@index([name])
+}
+
+model Appointment {
+  id          Int               @id @default(autoincrement())
+  patientId   Int
+  doctorId    Int
+  date        DateTime          @db.Date
+  timeSlot    String            @db.VarChar(5) // "09:00"
+  status      AppointmentStatus @default(BOOKED)
+  tokenNumber Int
+  createdAt   DateTime          @default(now())
+  patient     Patient           @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  doctor      Doctor            @relation(fields: [doctorId], references: [id], onDelete: Restrict)
+
+  @@unique([date, tokenNumber])
+  @@index([doctorId, date, timeSlot])
+  @@index([patientId, date])
+  @@index([status])
+}
